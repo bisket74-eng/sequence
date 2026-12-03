@@ -21,6 +21,14 @@ button{font:inherit}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid #fff}
 .dot.blue{background:var(--blue)}.dot.red{background:var(--red)}
 #message{min-height:22px;text-align:center;font-size:clamp(12px,1.95vw,15px);font-weight:700;color:#ffe9a6}
+#discardArea{height:56px;flex:none;display:flex;align-items:center;justify-content:center;gap:9px;color:#fff2c6;font-size:11px;font-weight:900}
+.discard-label{letter-spacing:.5px;color:#e7c66b}
+.discard-card{width:34px;height:48px;border:2px solid #d7d0bd;border-radius:6px;background:var(--paper);color:#171717;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-size:17px;box-shadow:0 2px 5px #0007}
+.discard-card .discard-suit{font-size:17px}
+.discard-card.redtext{color:#c51f2e}
+.discard-card.empty{font-size:22px;color:#777}
+#discardBy{max-width:112px;line-height:1.15;text-align:left}
+.removal-flash{position:fixed;z-index:10000;pointer-events:none;color:#fff;background:#b51f32;border:2px solid white;border-radius:20px;padding:5px 9px;font-size:12px;font-weight:1000;box-shadow:0 3px 10px #0009}
 .board-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #board{height:min(100%,calc(100vw - 20px));width:min(100%,calc(100vw - 20px));max-width:calc(100vh - 190px);max-height:calc(100vh - 190px);aspect-ratio:1;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));grid-template-rows:repeat(10,minmax(0,1fr));gap:clamp(1px,.28vw,3px);padding:clamp(3px,.7vw,7px);background:#09271d;border:clamp(3px,.7vw,7px) solid var(--gold);border-radius:11px;box-shadow:0 9px 28px #0008}
 .cell{min-width:0;min-height:0;position:relative;border-radius:2px;background:var(--paper);color:#181818;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;cursor:pointer;user-select:none;transition:background .12s,box-shadow .12s}
@@ -85,6 +93,7 @@ button{font:inherit}
   <div class="score">CPU <span id="redScore">0</span> <i class="dot green"></i></div>
  </div>
  <div id="message">Choose a card from your hand.</div>
+ <div id="discardArea" aria-live="polite"><span class="discard-label">LAST PLAYED</span><div id="discardCard" class="discard-card empty">—</div><span id="discardBy">No card played yet</span></div>
  <main class="board-wrap"><div id="board" aria-label="Sequence game board"></div></main>
  <section class="hand-area">
   <div class="hand-head"><span>YOUR HAND</span><span id="deckCount"></span></div>
@@ -125,7 +134,7 @@ let state;
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function makeDeck(){let d=[];for(let n=0;n<2;n++)for(let s of Object.keys(SUIT))for(let r of ["A","2","3","4","5","6","7","8","9","10","J","Q","K"])d.push(r+s);return shuffle(d)}
 function parse(code){if(code==="FREE")return {rank:"★",suit:"",red:false,free:true};let s=code.slice(-1);return {rank:code.slice(0,-1),suit:SUIT[s],red:s==="H"||s==="D",free:false}}
-function startGame(){let deck=makeDeck(),hands=[[],[]];for(let p=0;p<2;p++)for(let i=0;i<7;i++)hands[p].push(deck.pop());state={board:Array(100).fill(0),locked:Array(100).fill(0),deck,hands,turn:0,selected:null,sequences:[0,0],winner:null,message:"Choose a card from your hand.",playerCount:2,mySeat:0,isOnline:false};render()}
+function startGame(){let deck=makeDeck(),hands=[[],[]];for(let p=0;p<2;p++)for(let i=0;i<7;i++)hands[p].push(deck.pop());state={board:Array(100).fill(0),locked:Array(100).fill(0),deck,hands,turn:0,selected:null,sequences:[0,0],winner:null,message:"Choose a card from your hand.",playerCount:2,mySeat:0,isOnline:false,lastPlayed:null};render()}
 function oneJack(c){return c==="JS"||c==="JH"}function twoJack(c){return c==="JC"||c==="JD"}
 function teamName(t){return (["BLUE","GREEN","RED"][t-1]||"PLAYER "+t)}
 function possibleCells(card,team){
@@ -148,6 +157,9 @@ function render(){
  $("blueScore").textContent=state.sequences[0];$("redScore").textContent=state.sequences[1];$("message").textContent=state.message;
  if(state.isOnline){let labels=state.playerNames||[];$("blueScore").parentElement.innerHTML='<i class="dot blue"></i> '+(labels[0]||"BLUE")+' <span id="blueScore">'+state.sequences[0]+'</span>';$("redScore").parentElement.innerHTML='<i class="dot green"></i> '+(labels[1]||"GREEN")+' <span id="redScore">'+state.sequences[1]+'</span>';let mid=document.querySelector(".scorebar>div:nth-child(2)");mid.textContent=(state.playerCount===3?(labels[2]||"RED")+" "+state.sequences[2]:"FIRST TO 2")+" · FIRST TO "+(state.playerCount===3?1:2); }
  $("deckCount").textContent=state.deck.length+" cards left";
+ const discard=$("discardCard"),by=$("discardBy"),last=state.lastPlayed;
+ if(last&&last.card){const pc=parse(last.card);discard.className="discard-card"+(pc.red?" redtext":"");discard.innerHTML='<span>'+pc.rank+'</span><span class="discard-suit">'+pc.suit+'</span>';by.textContent=(last.player||"Player")+(last.action==="remove"?" · removed a chip":" · played");}
+ else{discard.className="discard-card empty";discard.textContent="—";by.textContent="No card played yet";}
  const board=$("board");board.innerHTML="";
  GRID.forEach((code,i)=>{let card=parse(code),cell=document.createElement("div");cell.className="cell"+(card.red?" redcard":"")+(card.free?" free":"")+(highlights.includes(i)?" playable":"");cell.setAttribute("role","button");cell.setAttribute("aria-label",card.free?"Free corner":card.rank+" "+card.suit);cell.innerHTML=card.free?'<span class="rank">★</span>':'<span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span>';if(state.board[i]){let chip=document.createElement("div");chip.className="chip "+(["blue","green","red"][state.board[i]-1]||"red")+(state.locked[i]?" locked":"");chip.textContent=state.locked[i]?"★":"";cell.appendChild(chip)}cell.addEventListener("click",()=>playCell(i));board.appendChild(cell)});
  const h=$("hand");h.innerHTML="";hand.forEach((code,i)=>{let c=parse(code),b=document.createElement("button");b.className="hand-card"+(state.selected===i?" selected":"");b.innerHTML='<span class="r '+(c.red?"redtext":"")+'">'+c.rank+'</span><span class="s '+(c.red?"redtext":"")+'">'+c.suit+'</span>'+(oneJack(code)?'<span class="tag">REMOVE</span>':twoJack(code)?'<span class="tag">WILD</span>':'');b.addEventListener("click",()=>selectCard(i));h.appendChild(b)});
@@ -178,7 +190,25 @@ function animateChipFlight(team,idx){
  ],{duration:560,easing:"cubic-bezier(.18,.72,.24,1)",fill:"forwards"});
  animation.onfinish=()=>chip.remove();
 }
-function playCell(i){let me=state.mySeat||0;if(state.turn!==me||state.winner||state.selected===null)return;let idx=state.selected,card=state.hands[me][idx],team=me+1;if(!possibleCells(card,team).includes(i))return;if(!oneJack(card))animateChipFlight(team,i);state.board[i]=oneJack(card)?0:team;drawReplacement(me,idx);state.selected=null;applySequences(team);if(!state.winner){state.turn=(me+1)%state.playerCount;state.message=state.isOnline?teamName(state.turn+1)+"'s turn":"Computer is thinking…"}render();if(state.isOnline){pushOnlineMove();}else if(!state.winner)setTimeout(computerMove,3000)}
+function animateChipRemoval(team,idx){
+ const cell=document.querySelectorAll("#board .cell")[idx];
+ if(!cell)return;
+ const chip=cell.querySelector(".chip");
+ if(!chip)return;
+ const rect=chip.getBoundingClientRect();
+ const ghost=chip.cloneNode(true);
+ ghost.style.cssText=`position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;z-index:9999;pointer-events:none;margin:0;`;
+ document.body.appendChild(ghost);
+ const flash=document.createElement("div");flash.className="removal-flash";flash.textContent="JACK REMOVAL";
+ flash.style.left=(rect.left+rect.width/2-48)+"px";flash.style.top=(rect.top-28)+"px";document.body.appendChild(flash);
+ ghost.animate([{transform:"scale(1) rotate(0deg)",opacity:1},{transform:"scale(.25) rotate(160deg)",opacity:0}],{duration:520,easing:"ease-in",fill:"forwards"}).onfinish=()=>ghost.remove();
+ flash.animate([{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"translateY(0)",offset:.2},{opacity:0,transform:"translateY(-8px)"}],{duration:700,fill:"forwards"}).onfinish=()=>flash.remove();
+}
+function playCell(i){let me=state.mySeat||0;if(state.turn!==me||state.winner||state.selected===null)return;let idx=state.selected,card=state.hands[me][idx],team=me+1;if(!possibleCells(card,team).includes(i))return;
+ const removedTeam=oneJack(card)?state.board[i]:0;
+ if(oneJack(card))animateChipRemoval(removedTeam,i);else animateChipFlight(team,i);
+ state.lastPlayed={card,player:state.isOnline?(state.playerNames?.[me]||teamName(team)): "YOU",action:oneJack(card)?"remove":"place",cell:i,removedTeam,stamp:Date.now()};
+ state.board[i]=oneJack(card)?0:team;drawReplacement(me,idx);state.selected=null;applySequences(team);if(!state.winner){state.turn=(me+1)%state.playerCount;state.message=state.isOnline?teamName(state.turn+1)+"'s turn":"Computer is thinking…"}render();if(state.isOnline){pushOnlineMove();}else if(!state.winner)setTimeout(computerMove,3000)}
 function evaluateBoard(team){
  // Evaluate every possible five-space line. This rewards building our own
  // lines while heavily penalizing open lines that the opponent is building.
@@ -233,13 +263,27 @@ function computerMove(){
    const completed=linesFor(2).length;
    score+=completed*18000;
   }else{
-   // Removing an opponent chip is especially valuable when it disrupts
-   // a nearly complete line; evaluateBoard already measures most of this.
-   score+=12;
+   // A one-eyed Jack should be saved unless it breaks a genuine threat.
+   // Count opponent five-cell lines that were one move from completion.
+   let threatenedBefore=0,threatenedAfter=0;
+   const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+   for(let r=0;r<10;r++)for(let c=0;c<10;c++)for(let [dr,dc] of dirs){
+    let cells=[];
+    for(let k=0;k<5;k++){let rr=r+dr*k,cc=c+dc*k;if(rr<0||rr>9||cc<0||cc>9){cells=[];break}cells.push(rr*10+cc)}
+    if(cells.length!==5)continue;
+    const countThreat=()=>cells.filter(x=>CORNERS.includes(x)||state.board[x]===1).length===4 &&
+      cells.every(x=>CORNERS.includes(x)||state.board[x]!==2);
+    if(countThreat())threatenedAfter++;
+    // Restore the removed chip temporarily to assess the position before the Jack.
+    state.board[m.cell]=1;const was=countThreat();state.board[m.cell]=0;
+    if(was)threatenedBefore++;
+   }
+   score+=Math.max(0,threatenedBefore-threatenedAfter)*140;
+   score-=22;
   }
   // Save powerful Jacks when an ordinary card can make a similarly good move.
   if(twoJack(m.card))score-=5;
-  if(oneJack(m.card))score-=2;
+  if(oneJack(m.card))score-=8;
   // Small random variation prevents the CPU from repeating the same
   // tie-breaking pattern and makes its choices less mechanical.
   score+=Math.random()*7;
@@ -252,7 +296,10 @@ function computerMove(){
  const best=ranked[0].score;
  const shortlist=ranked.filter(m=>m.score>=best-5).slice(0,Math.min(3,ranked.length));
  const choice=shortlist[Math.floor(Math.random()*shortlist.length)];
- if(!oneJack(choice.card))animateChipFlight(2,choice.cell);state.board[choice.cell]=oneJack(choice.card)?0:2;
+ const cpuRemovedTeam=oneJack(choice.card)?state.board[choice.cell]:0;
+ if(oneJack(choice.card))animateChipRemoval(cpuRemovedTeam,choice.cell);else animateChipFlight(2,choice.cell);
+ state.lastPlayed={card:choice.card,player:"CPU",action:oneJack(choice.card)?"remove":"place",cell:choice.cell,removedTeam:cpuRemovedTeam,stamp:Date.now()};
+ state.board[choice.cell]=oneJack(choice.card)?0:2;
  drawReplacement(1,choice.idx);
  applySequences(2);
  if(!state.winner){state.turn=0;state.message="Your turn. Select a card to see your moves."}
@@ -341,7 +388,7 @@ async function pushOnlineMove(){
  try{
   const publicState={
    board:state.board,locked:state.locked,deck:state.deck,turn:state.turn,
-   sequences:state.sequences,winner:state.winner,message:state.message
+   sequences:state.sequences,winner:state.winner,message:state.message,lastPlayed:state.lastPlayed||null
   };
   await rpc("seq_submit_move",{p_code:onlineRoom,p_public_state:publicState,
    p_my_hand:state.hands[onlineSeat],p_status:state.winner?"finished":"playing"});
@@ -356,13 +403,16 @@ async function pollOnlineGame(){
   if(!d.public_state)return;
   const incoming=JSON.stringify(d.public_state);
   if(incoming!==lastOnlineState){
-   // On a remote move, animate any newly placed chip before rendering the new board.
-   // Removed chips (one-eyed jack moves) intentionally do not fly in.
+   // Mirror the opponent's move animation, including one-eyed Jack removals.
    const previousBoard=state.board||[];
    const nextBoard=d.public_state.board||[];
-   nextBoard.forEach((team,idx)=>{
-    if(team>0 && previousBoard[idx]!==team) animateChipFlight(team,idx);
-   });
+   const played=d.public_state.lastPlayed;
+   if(played&&played.stamp!==state.lastPlayed?.stamp){
+    if(played.action==="remove")animateChipRemoval(played.removedTeam,played.cell);
+    else if(Number.isInteger(played.cell))animateChipFlight(nextBoard[played.cell]||2,played.cell);
+   }else{
+    nextBoard.forEach((team,idx)=>{if(team>0&&previousBoard[idx]!==team)animateChipFlight(team,idx)});
+   }
    lastOnlineState=incoming;
    const hand=state.hands[onlineSeat];
    state={...d.public_state,hands:Array.from({length:d.player_count},(_,i)=>i===onlineSeat?d.my_hand:[]),
