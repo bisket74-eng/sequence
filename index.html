@@ -223,7 +223,25 @@ function linesFor(team){
  for(let r=0;r<10;r++)for(let c=0;c<10;c++)for(let [dr,dc] of dirs){let a=[];for(let k=0;k<5;k++){let rr=r+dr*k,cc=c+dc*k;if(rr<0||rr>9||cc<0||cc>9){a=[];break}a.push(rr*10+cc)}if(a.length===5&&a.every(i=>owner(i)===team)&&a.some(i=>!state.locked[i]&&!CORNERS.includes(i)))out.push(a)}
  return out;
 }
-function applySequences(team){let fresh=linesFor(team),added=0;for(let line of fresh){if(line.every(i=>state.locked[i]===team||CORNERS.includes(i)))continue;for(let i of line)if(!CORNERS.includes(i))state.locked[i]=team;added++}if(added){state.sequences[team-1]+=added;state.message=teamName(team)+" made a sequence!";if(state.sequences[team-1]>=(state.playerCount===3?1:2)){state.winner=team;state.message=teamName(team)+" wins!"}}}
+function applySequences(team){
+ // A legal new sequence is a five-space line. Two sequences may share
+ // ONE space, but may not overlap in two or more spaces.
+ const candidates=linesFor(team)
+  .filter(line=>!line.every(i=>state.locked[i]===team||CORNERS.includes(i)))
+  .filter(line=>line.filter(i=>!CORNERS.includes(i)&&state.locked[i]===team).length<=1);
+ const chosen=[];
+ for(const line of candidates){
+  const overlapsExisting=line.filter(i=>!CORNERS.includes(i)&&state.locked[i]===team).length;
+  if(overlapsExisting>1)continue;
+  if(chosen.some(other=>line.filter(i=>other.includes(i)).length>1))continue;
+  chosen.push(line);
+ }
+ let added=0;
+ for(const line of chosen){
+  for(const i of line)if(!CORNERS.includes(i))state.locked[i]=team;
+  added++;
+ }
+ if(added){state.sequences[team-1]+=added;state.message=teamName(team)+" made a sequence!";if(state.sequences[team-1]>=(state.playerCount===3?1:2)){state.winner=team;state.message=teamName(team)+" wins!"}}}
 function drawReplacement(player,idx){if(state.deck.length)state.hands[player][idx]=state.deck.pop();else state.hands[player].splice(idx,1)}
 function render(){
  const me=state.mySeat||0,team=state.turn+1,hand=state.hands[me]||[],selected=state.selected===null?null:hand[state.selected],highlights=state.turn===me&&!state.winner?possibleCells(selected,me+1):[];
