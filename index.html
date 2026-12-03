@@ -13,14 +13,14 @@ button{font:inherit}
 #app{height:100dvh;width:100vw;display:flex;flex-direction:column;background:radial-gradient(ellipse at center,var(--felt),var(--felt2));padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom);gap:7px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px}
 .brand{font-weight:1000;letter-spacing:2px;font-size:clamp(17px,3vw,25px);color:var(--gold);text-shadow:0 2px 3px #0008}
-.status{font-size:clamp(12px,2.15vw,15px);font-weight:800;text-align:center}
+.status{font-size:clamp(15px,2.35vw,19px);font-weight:800;text-align:center}
 .actions{display:flex;gap:6px}
 .ui-btn{border:1px solid #ffffff77;background:#ffffff1f;color:white;border-radius:9px;padding:8px 11px;font-size:13px;font-weight:800;cursor:pointer}
-.scorebar{display:flex;align-items:center;justify-content:center;gap:clamp(14px,5vw,48px);font-weight:900;font-size:clamp(13px,2.15vw,17px);min-height:26px}
+.scorebar{display:flex;align-items:center;justify-content:center;gap:clamp(14px,5vw,48px);font-weight:900;font-size:clamp(15px,2.35vw,19px);min-height:29px}
 .score{display:flex;align-items:center;gap:7px}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid #fff}
 .dot.blue{background:var(--blue)}.dot.red{background:var(--red)}
-#message{min-height:22px;text-align:center;font-size:clamp(12px,1.95vw,15px);font-weight:700;color:#ffe9a6}
+#message{min-height:24px;text-align:center;font-size:clamp(14px,2.1vw,17px);font-weight:700;color:#ffe9a6}
 #discardArea{height:56px;flex:none;display:flex;align-items:center;justify-content:center;gap:9px;color:#fff2c6;font-size:11px;font-weight:900}
 .discard-label{letter-spacing:.5px;color:#e7c66b}
 .discard-card{width:34px;height:48px;border:2px solid #d7d0bd;border-radius:6px;background:var(--paper);color:#171717;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;font-size:17px;box-shadow:0 2px 5px #0007}
@@ -78,6 +78,35 @@ button{font:inherit}
 #onlineLobby[hidden]{display:none}
 #onlineButtons{margin-top:10px}
 .chip.green{background:#20a66a}.dot.green{background:#20a66a}
+
+/* Desktop layout: keep the square board large and put the hand beside it. */
+@media screen and (min-width:900px) and (min-height:600px){
+ html,body{overflow:auto;min-height:100%;height:auto}
+ #app{min-height:100vh;height:100vh;width:100%;padding:14px 24px 18px;gap:10px;
+  display:grid;grid-template-columns:minmax(0,1fr) 220px;
+  grid-template-rows:auto auto auto auto minmax(0,1fr)}
+ .top,.scorebar,#message,#discardArea{grid-column:1/-1}
+ .top{min-height:52px}
+ .brand{font-size:28px}
+ .status{font-size:20px}
+ .ui-btn{font-size:15px;padding:10px 15px}
+ .scorebar{font-size:20px;min-height:32px}
+ #message{font-size:18px;min-height:28px}
+ #discardArea{height:52px;font-size:13px}
+ .board-wrap{grid-column:1;grid-row:5;min-height:0;width:100%;padding:0}
+ #board{height:min(100%,calc(100vh - 230px));width:auto;max-width:min(100%,calc(100vh - 230px));max-height:calc(100vh - 230px)}
+ .hand-area{grid-column:2;grid-row:5;min-height:0;max-height:none;height:100%;padding:8px 0;justify-content:flex-start;gap:12px}
+ .hand-head{font-size:16px}
+ #hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(76px,1fr);gap:10px;align-content:center}
+ .hand-card{width:100%;max-width:none;height:100%;min-height:76px;max-height:130px}
+ .hand-card .r{font-size:32px}
+ .hand-card .s{font-size:35px}
+ .hand-card .tag{font-size:12px}
+}
+@media screen and (min-width:900px) and (min-height:600px) and (max-width:1100px){
+ #app{grid-template-columns:minmax(0,1fr) 190px;padding-left:14px;padding-right:14px}
+}
+
 </style>
 </head>
 <body>
