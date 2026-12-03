@@ -250,13 +250,48 @@ function render(){
  if(state.isOnline){let labels=state.playerNames||[];$("blueScore").parentElement.innerHTML='<i class="dot blue"></i> '+(labels[0]||"BLUE")+' <span id="blueScore">'+state.sequences[0]+'</span>';$("redScore").parentElement.innerHTML='<i class="dot green"></i> '+(labels[1]||"GREEN")+' <span id="redScore">'+state.sequences[1]+'</span>';let mid=document.querySelector(".scorebar>div:nth-child(2)");mid.textContent=(state.playerCount===3?(labels[2]||"RED")+" "+state.sequences[2]:"FIRST TO 2")+" · FIRST TO "+(state.playerCount===3?1:2); }
  $("deckCount").textContent=state.deck.length+" cards left";
  const discard=$("discardCard"),by=$("discardBy"),last=state.lastPlayed;
- if(last&&last.card){const pc=parse(last.card);discard.className="discard-card"+(pc.red?" redtext":"");discard.innerHTML='<span>'+pc.rank+'</span><span class="discard-suit">'+pc.suit+'</span>';by.textContent=(last.player||"Player")+(last.action==="remove"?" · removed a chip":" · played");}
+ if(last&&last.card){const pc=parse(last.card);discard.className="discard-card"+(pc.red?" redtext":"");discard.innerHTML='<span>'+pc.rank+'</span><span class="discard-suit">'+pc.suit+'</span>';by.textContent=(last.player||"Player")+(last.action==="remove"?" · removed a chip":last.action==="dead"?" · dead card discarded":" · played");}
  else{discard.className="discard-card empty";discard.textContent="—";by.textContent="No card played yet";}
  const board=$("board");board.innerHTML="";
  GRID.forEach((code,i)=>{let card=parse(code),cell=document.createElement("div");cell.className="cell"+(card.red?" redcard":"")+(card.free?" free":"")+(highlights.includes(i)?" playable":"");cell.setAttribute("role","button");cell.setAttribute("aria-label",card.free?"Free corner":card.rank+" "+card.suit);cell.innerHTML=card.free?'<span class="rank">★</span>':'<span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span>';if(state.board[i]){let chip=document.createElement("div");chip.className="chip "+(["blue","green","red"][state.board[i]-1]||"red")+(state.locked[i]?" locked":"");chip.textContent=state.locked[i]?"★":"";cell.appendChild(chip)}cell.addEventListener("click",()=>playCell(i));board.appendChild(cell)});
  const h=$("hand");h.innerHTML="";hand.forEach((code,i)=>{let c=parse(code),b=document.createElement("button");b.className="hand-card"+(state.selected===i?" selected":"");b.innerHTML='<span class="r '+(c.red?"redtext":"")+'">'+c.rank+'</span><span class="s '+(c.red?"redtext":"")+'">'+c.suit+'</span>'+(oneJack(code)?'<span class="tag">REMOVE</span>':twoJack(code)?'<span class="tag">WILD</span>':'');b.addEventListener("click",()=>selectCard(i));h.appendChild(b)});
 }
-function selectCard(i){if(state.turn!==(state.mySeat||0)||state.winner)return;state.selected=state.selected===i?null:i;let n=state.selected===null?0:possibleCells(state.hands[state.mySeat||0][i],(state.mySeat||0)+1).length;state.message=state.selected===null?"Choose a card from your hand.":(n?n+" playable space"+(n===1?"":"s")+" highlighted.":"No legal spaces for that card.");render()}
+function selectCard(i){
+ if(state.turn!==(state.mySeat||0)||state.winner)return;
+ const me=state.mySeat||0,card=state.hands[me][i];
+ const moves=possibleCells(card,me+1);
+ if(!moves.length){
+  if(state.deadCardExchanged){
+   state.message="You can exchange only one dead card per turn.";
+   render();
+  }else if(state.deck.length){
+   showModal("Discard dead card?","Both spaces for "+parse(card).rank+" "+parse(card).suit+" are already covered. Discard this dead card and draw a replacement? You will still take your normal turn.",[
+    ["Cancel",()=>{}],
+    ["Discard",()=>discardDeadCard(me,i)]
+   ]);
+  }else{
+   state.message="That card is dead, but the draw pile is empty.";
+   render();
+  }
+  return;
+ }
+ state.selected=state.selected===i?null:i;
+ const n=state.selected===null?0:possibleCells(state.hands[me][i],me+1).length;
+ state.message=state.selected===null?"Choose a card from your hand.":n+" playable space"+(n===1?"":"s")+" highlighted.";
+ render();
+}
+function discardDeadCard(player,idx){
+ const hand=state.hands[player],card=hand[idx];
+ if(!card||possibleCells(card,player+1).length||!state.deck.length)return;
+ hand.splice(idx,1);
+ hand.push(state.deck.pop());
+ state.deadCardExchanged=true;
+ state.selected=null;
+ state.lastPlayed={card,player:state.isOnline?(state.playerNames?.[player]||teamName(player+1)):(player===0?"YOU":"CPU"),action:"dead",stamp:Date.now()};
+ state.message="Dead card discarded. Replacement drawn. Play your normal turn.";
+ render();
+ if(state.isOnline)pushOnlineMove();
+}
 function animateChipFlight(team,idx){
  const target=document.querySelectorAll("#board .cell")[idx];
  const board=document.getElementById("board");
@@ -300,7 +335,7 @@ function playCell(i){let me=state.mySeat||0;if(state.turn!==me||state.winner||st
  const removedTeam=oneJack(card)?state.board[i]:0;
  if(oneJack(card))animateChipRemoval(removedTeam,i);else animateChipFlight(team,i);
  state.lastPlayed={card,player:state.isOnline?(state.playerNames?.[me]||teamName(team)): "YOU",action:oneJack(card)?"remove":"place",cell:i,removedTeam,stamp:Date.now()};
- state.board[i]=oneJack(card)?0:team;drawReplacement(me,idx);state.selected=null;applySequences(team);if(!state.winner){state.turn=(me+1)%state.playerCount;state.message=state.isOnline?teamName(state.turn+1)+"'s turn":"Computer is thinking…"}render();if(state.isOnline){pushOnlineMove();}else if(!state.winner)setTimeout(computerMove,3000)}
+ state.board[i]=oneJack(card)?0:team;drawReplacement(me,idx);state.deadCardExchanged=false;state.selected=null;applySequences(team);if(!state.winner){state.turn=(me+1)%state.playerCount;state.message=state.isOnline?teamName(state.turn+1)+"'s turn":"Computer is thinking…"}render();if(state.isOnline){pushOnlineMove();}else if(!state.winner)setTimeout(computerMove,3000)}
 function evaluateBoard(team){
  // Evaluate every possible five-space line. This rewards building our own
  // lines while heavily penalizing open lines that the opponent is building.
@@ -335,7 +370,17 @@ function evaluateBoard(team){
 }
 function computerMove(){
  if(state.turn!==1||state.winner)return;
- const hand=state.hands[1],moves=[];
+ const hand=state.hands[1];
+ const deadIndex=hand.findIndex(card=>possibleCells(card,2).length===0);
+ if(deadIndex>=0&&state.deck.length){
+  const deadCard=hand[deadIndex];
+  hand.splice(deadIndex,1);
+  hand.push(state.deck.pop());
+  state.deadCardExchanged=true;
+  state.lastPlayed={card:deadCard,player:"CPU",action:"dead",stamp:Date.now()};
+  state.message="Computer exchanged a dead card and drew a replacement.";
+ }
+ const moves=[];
  hand.forEach((card,idx)=>possibleCells(card,2).forEach(cell=>moves.push({idx,cell,card})));
  if(!moves.length){
   state.message="Computer has no playable card.";
