@@ -52,9 +52,9 @@ button{font:inherit}
 .hand-card .corner.top{top:7px;left:7px}
 .hand-card .corner.bottom{bottom:7px;right:7px;transform:rotate(180deg)}
 .hand-card .corner .r{font-size:clamp(16px,2.6vw,21px);font-weight:1000;line-height:.82}
-.hand-card .corner .s{font-size:clamp(12px,2vw,17px);line-height:.78;margin-top:-1px}
+.hand-card .corner .s{position:absolute;top:19px;left:50%;transform:translateX(-50%);font-size:clamp(12px,2vw,17px);line-height:.9;margin:0}
 .hand-card .pip{font-size:clamp(25px,4.2vw,39px);line-height:1;transform:translateY(2px)}
-.hand-card .tag{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:clamp(7px,1vw,10px);font-weight:1000;letter-spacing:.25px;color:#27653e;background:#f4f0e4;border:1px solid #d8d0bf;border-radius:3px;padding:1px 3px;white-space:nowrap;z-index:2}
+.hand-card .actionpip{font-size:clamp(10px,1.7vw,14px);font-weight:1000;letter-spacing:.1px;color:#27653e;background:#f4f0e4;border:1px solid #d8d0bf;border-radius:4px;padding:3px 4px;line-height:1;white-space:nowrap;z-index:2;box-shadow:0 1px 2px #0002}
 .redtext{color:#c51f2e}
 .overlay{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
 .overlay.show{display:flex}
@@ -271,7 +271,7 @@ function render(){
  else{discard.className="discard-card empty";discard.textContent="—";by.textContent="No card played yet";}
  const board=$("board");board.innerHTML="";
  GRID.forEach((code,i)=>{let card=parse(code),cell=document.createElement("div");cell.className="cell"+(card.red?" redcard":"")+(card.free?" free":"")+(highlights.includes(i)?" playable":"");cell.setAttribute("role","button");cell.setAttribute("aria-label",card.free?"Free corner":card.rank+" "+card.suit);cell.innerHTML=card.free?'<span class="rank">★</span>':'<span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span>';if(state.board[i]){let chip=document.createElement("div");chip.className="chip "+(["blue","green","red"][state.board[i]-1]||"red")+(state.locked[i]?" locked":"");chip.textContent=state.locked[i]?"★":"";cell.appendChild(chip)}cell.addEventListener("click",()=>playCell(i));board.appendChild(cell)});
- const h=$("hand");h.innerHTML="";hand.forEach((code,i)=>{let c=parse(code),b=document.createElement("button");b.className="hand-card"+(state.selected===i?" selected":"");let color=c.red?"redtext":"";b.innerHTML='<span class="corner top '+color+'"><span class="r">'+c.rank+'</span><span class="s">'+c.suit+'</span></span><span class="pip '+color+'">'+c.suit+'</span><span class="corner bottom '+color+'"><span class="r">'+c.rank+'</span><span class="s">'+c.suit+'</span></span>'+(oneJack(code)?'<span class="tag">REMOVE</span>':twoJack(code)?'<span class="tag">WILD</span>':'');b.setAttribute("aria-label",c.rank+" "+c.suit+(oneJack(code)?", remove Jack":twoJack(code)?", wild Jack":""));b.addEventListener("click",()=>selectCard(i));h.appendChild(b)});
+ const h=$("hand");h.innerHTML="";hand.forEach((code,i)=>{let c=parse(code),b=document.createElement("button");b.className="hand-card"+(state.selected===i?" selected":"");let color=c.red?"redtext":"";b.innerHTML='<span class="corner top '+color+'"><span class="r">'+c.rank+'</span><span class="s">'+c.suit+'</span></span>'+(oneJack(code)||twoJack(code)?'<span class="actionpip">'+(oneJack(code)?'REMOVE':'WILD')+'</span>':'<span class="pip '+color+'">'+c.suit+'</span>')+'<span class="corner bottom '+color+'"><span class="r">'+c.rank+'</span><span class="s">'+c.suit+'</span></span>';b.setAttribute("aria-label",c.rank+" "+c.suit+(oneJack(code)?", remove Jack":twoJack(code)?", wild Jack":""));b.addEventListener("click",()=>selectCard(i));h.appendChild(b)});
 }
 function selectCard(i){
  if(state.turn!==(state.mySeat||0)||state.winner)return;
