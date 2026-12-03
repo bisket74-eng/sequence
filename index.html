@@ -332,10 +332,14 @@ async function startOnlineGame(){
 async function pushOnlineMove(){
  if(!onlineRoom||!state)return;
  try{
-  await rpc("seq_submit_move",{p_code:onlineRoom,p_public_state:{
+  const publicState={
    board:state.board,locked:state.locked,deck:state.deck,turn:state.turn,
    sequences:state.sequences,winner:state.winner,message:state.message
-  },p_my_hand:state.hands[onlineSeat],p_status:state.winner?"finished":"playing"});
+  };
+  await rpc("seq_submit_move",{p_code:onlineRoom,p_public_state:publicState,
+   p_my_hand:state.hands[onlineSeat],p_status:state.winner?"finished":"playing"});
+  // Remember our own submitted state so the next poll doesn't replay our animation.
+  lastOnlineState=JSON.stringify(publicState);
  }catch(e){state.message="Could not sync move: "+e.message;render()}
 }
 async function pollOnlineGame(){
@@ -345,6 +349,13 @@ async function pollOnlineGame(){
   if(!d.public_state)return;
   const incoming=JSON.stringify(d.public_state);
   if(incoming!==lastOnlineState){
+   // On a remote move, animate any newly placed chip before rendering the new board.
+   // Removed chips (one-eyed jack moves) intentionally do not fly in.
+   const previousBoard=state.board||[];
+   const nextBoard=d.public_state.board||[];
+   nextBoard.forEach((team,idx)=>{
+    if(team>0 && previousBoard[idx]!==team) animateChipFlight(team,idx);
+   });
    lastOnlineState=incoming;
    const hand=state.hands[onlineSeat];
    state={...d.public_state,hands:Array.from({length:d.player_count},(_,i)=>i===onlineSeat?d.my_hand:[]),
