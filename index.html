@@ -57,6 +57,12 @@ button{font:inherit}
  .hand-area{max-height:125px;min-height:100px}
 }
 @media(max-height:600px){.top{min-height:30px}.scorebar{min-height:18px}#message{min-height:14px}.hand-area{min-height:82px;max-height:92px}.hand-card{height:68px}#board{max-height:calc(100vh - 140px)}}
+
+#onlineModal{z-index:10001}
+#onlineModal .dialog{max-width:440px}
+#onlineLobby[hidden]{display:none}
+#onlineButtons{margin-top:10px}
+.chip.green{background:#20a66a}.dot.green{background:#20a66a}
 </style>
 </head>
 <body>
@@ -64,7 +70,7 @@ button{font:inherit}
  <header class="top">
   <div class="brand">SEQUENCE</div>
   <div class="status" id="turnLabel">YOUR TURN</div>
-  <div class="actions"><button class="ui-btn" id="newGame">New game</button><button class="ui-btn" id="help">?</button></div>
+  <div class="actions"><button class="ui-btn" id="newGame">New game</button><button class="ui-btn" id="online">Online</button><button class="ui-btn" id="help">?</button></div>
  </header>
  <div class="scorebar">
   <div class="score"><i class="dot blue"></i> YOU <span id="blueScore">0</span></div>
@@ -78,7 +84,19 @@ button{font:inherit}
   <div id="hand"></div>
  </section>
 </div>
+<div class="overlay" id="onlineModal"><div class="dialog">
+ <h2>Online Sequence</h2><p id="onlineInfo">Play with 2 or 3 people. Everyone plays individually.</p>
+ <div id="onlineSetup">
+  <input id="playerName" maxlength="24" placeholder="Your name" autocomplete="nickname" style="width:100%;padding:12px;border-radius:10px;margin:6px 0;background:#fff;color:#111;border:0;font:inherit">
+  <select id="playerCount" style="width:100%;padding:12px;border-radius:10px;margin:6px 0;font:inherit"><option value="2">2 players — blue and green</option><option value="3">3 players — blue, green and red</option></select>
+  <button class="ui-btn" id="createRoom">Create room</button>
+  <div style="display:flex;gap:6px;margin-top:8px"><input id="roomCode" maxlength="6" placeholder="Room code" autocapitalize="characters" style="min-width:0;flex:1;padding:12px;border-radius:10px;border:0;font:inherit;text-transform:uppercase"><button class="ui-btn" id="joinRoom">Join</button></div>
+ </div>
+ <div id="onlineLobby" hidden><h3 id="lobbyCode"></h3><p id="lobbyPlayers"></p><button class="ui-btn" id="startOnline">Start game</button></div>
+ <div id="onlineButtons"><button class="ui-btn" id="closeOnline">Close</button></div>
+ </div></div>
 <div class="overlay" id="modal"><div class="dialog"><h2 id="modalTitle">New game</h2><p id="modalText"></p><div id="modalButtons"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 const GRID=[
@@ -100,9 +118,9 @@ let state;
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function makeDeck(){let d=[];for(let n=0;n<2;n++)for(let s of Object.keys(SUIT))for(let r of ["A","2","3","4","5","6","7","8","9","10","J","Q","K"])d.push(r+s);return shuffle(d)}
 function parse(code){if(code==="FREE")return {rank:"★",suit:"",red:false,free:true};let s=code.slice(-1);return {rank:code.slice(0,-1),suit:SUIT[s],red:s==="H"||s==="D",free:false}}
-function startGame(){let deck=makeDeck(),hands=[[],[]];for(let p=0;p<2;p++)for(let i=0;i<7;i++)hands[p].push(deck.pop());state={board:Array(100).fill(0),locked:Array(100).fill(0),deck,hands,turn:0,selected:null,sequences:[0,0],winner:null,message:"Choose a card from your hand."};render()}
+function startGame(){let deck=makeDeck(),hands=[[],[]];for(let p=0;p<2;p++)for(let i=0;i<7;i++)hands[p].push(deck.pop());state={board:Array(100).fill(0),locked:Array(100).fill(0),deck,hands,turn:0,selected:null,sequences:[0,0],winner:null,message:"Choose a card from your hand.",playerCount:2,mySeat:0,isOnline:false};render()}
 function oneJack(c){return c==="JS"||c==="JH"}function twoJack(c){return c==="JC"||c==="JD"}
-function teamName(t){return t===1?"BLUE":"RED"}
+function teamName(t){return (["BLUE","GREEN","RED"][t-1]||"PLAYER "+t)}
 function possibleCells(card,team){
  if(!card)return [];
  if(twoJack(card))return GRID.map((g,i)=>!state.board[i]&&g!=="FREE"?i:-1).filter(i=>i>=0);
@@ -115,18 +133,19 @@ function linesFor(team){
  for(let r=0;r<10;r++)for(let c=0;c<10;c++)for(let [dr,dc] of dirs){let a=[];for(let k=0;k<5;k++){let rr=r+dr*k,cc=c+dc*k;if(rr<0||rr>9||cc<0||cc>9){a=[];break}a.push(rr*10+cc)}if(a.length===5&&a.every(i=>owner(i)===team)&&a.some(i=>!state.locked[i]&&!CORNERS.includes(i)))out.push(a)}
  return out;
 }
-function applySequences(team){let fresh=linesFor(team),added=0;for(let line of fresh){if(line.every(i=>state.locked[i]===team||CORNERS.includes(i)))continue;for(let i of line)if(!CORNERS.includes(i))state.locked[i]=team;added++}if(added){state.sequences[team-1]+=added;state.message=teamName(team)+" made a sequence!";if(state.sequences[team-1]>=2){state.winner=team;state.message=teamName(team)+" wins!"}}}
+function applySequences(team){let fresh=linesFor(team),added=0;for(let line of fresh){if(line.every(i=>state.locked[i]===team||CORNERS.includes(i)))continue;for(let i of line)if(!CORNERS.includes(i))state.locked[i]=team;added++}if(added){state.sequences[team-1]+=added;state.message=teamName(team)+" made a sequence!";if(state.sequences[team-1]>=(state.playerCount===3?1:2)){state.winner=team;state.message=teamName(team)+" wins!"}}}
 function drawReplacement(player,idx){if(state.deck.length)state.hands[player][idx]=state.deck.pop();else state.hands[player].splice(idx,1)}
 function render(){
- const team=state.turn===0?1:2,hand=state.hands[0],selected=state.selected===null?null:hand[state.selected],highlights=state.turn===0&&!state.winner?possibleCells(selected,1):[];
- $("turnLabel").textContent=state.winner?(state.winner===1?"YOU WIN!":"COMPUTER WINS"):(state.turn===0?"YOUR TURN":"COMPUTER THINKING");
+ const me=state.mySeat||0,team=state.turn+1,hand=state.hands[me]||[],selected=state.selected===null?null:hand[state.selected],highlights=state.turn===me&&!state.winner?possibleCells(selected,me+1):[];
+ $("turnLabel").textContent=state.winner?(state.winner===me+1?"YOU WIN!":teamName(state.winner)+" WINS"):(state.turn===me?"YOUR TURN":(state.isOnline?teamName(state.turn+1)+"'S TURN":"COMPUTER THINKING"));
  $("blueScore").textContent=state.sequences[0];$("redScore").textContent=state.sequences[1];$("message").textContent=state.message;
+ if(state.isOnline){let labels=state.playerNames||[];$("blueScore").parentElement.innerHTML='<i class="dot blue"></i> '+(labels[0]||"BLUE")+' <span id="blueScore">'+state.sequences[0]+'</span>';$("redScore").parentElement.innerHTML='<i class="dot green"></i> '+(labels[1]||"GREEN")+' <span id="redScore">'+state.sequences[1]+'</span>';let mid=document.querySelector(".scorebar>div:nth-child(2)");mid.textContent=(state.playerCount===3?(labels[2]||"RED")+" "+state.sequences[2]:"FIRST TO 2")+" · FIRST TO "+(state.playerCount===3?1:2); }
  $("deckCount").textContent=state.deck.length+" cards left";
  const board=$("board");board.innerHTML="";
- GRID.forEach((code,i)=>{let card=parse(code),cell=document.createElement("div");cell.className="cell"+(card.red?" redcard":"")+(card.free?" free":"")+(highlights.includes(i)?" playable":"");cell.setAttribute("role","button");cell.setAttribute("aria-label",card.free?"Free corner":card.rank+" "+card.suit);cell.innerHTML=card.free?'<span class="rank">★</span>':'<span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span>';if(state.board[i]){let chip=document.createElement("div");chip.className="chip "+(state.board[i]===1?"blue":"red")+(state.locked[i]?" locked":"");chip.textContent=state.locked[i]?"★":"";cell.appendChild(chip)}cell.addEventListener("click",()=>playCell(i));board.appendChild(cell)});
+ GRID.forEach((code,i)=>{let card=parse(code),cell=document.createElement("div");cell.className="cell"+(card.red?" redcard":"")+(card.free?" free":"")+(highlights.includes(i)?" playable":"");cell.setAttribute("role","button");cell.setAttribute("aria-label",card.free?"Free corner":card.rank+" "+card.suit);cell.innerHTML=card.free?'<span class="rank">★</span>':'<span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span>';if(state.board[i]){let chip=document.createElement("div");chip.className="chip "+(["blue","green","red"][state.board[i]-1]||"red")+(state.locked[i]?" locked":"");chip.textContent=state.locked[i]?"★":"";cell.appendChild(chip)}cell.addEventListener("click",()=>playCell(i));board.appendChild(cell)});
  const h=$("hand");h.innerHTML="";hand.forEach((code,i)=>{let c=parse(code),b=document.createElement("button");b.className="hand-card"+(state.selected===i?" selected":"");b.innerHTML='<span class="r '+(c.red?"redtext":"")+'">'+c.rank+'</span><span class="s '+(c.red?"redtext":"")+'">'+c.suit+'</span>'+(oneJack(code)?'<span class="tag">REMOVE</span>':twoJack(code)?'<span class="tag">WILD</span>':'');b.addEventListener("click",()=>selectCard(i));h.appendChild(b)});
 }
-function selectCard(i){if(state.turn!==0||state.winner)return;state.selected=state.selected===i?null:i;let n=state.selected===null?0:possibleCells(state.hands[0][i],1).length;state.message=state.selected===null?"Choose a card from your hand.":(n?n+" playable space"+(n===1?"":"s")+" highlighted.":"No legal spaces for that card.");render()}
+function selectCard(i){if(state.turn!==(state.mySeat||0)||state.winner)return;state.selected=state.selected===i?null:i;let n=state.selected===null?0:possibleCells(state.hands[state.mySeat||0][i],(state.mySeat||0)+1).length;state.message=state.selected===null?"Choose a card from your hand.":(n?n+" playable space"+(n===1?"":"s")+" highlighted.":"No legal spaces for that card.");render()}
 function animateChipFlight(team,idx){
  const target=document.querySelectorAll("#board .cell")[idx];
  const board=document.getElementById("board");
@@ -140,8 +159,8 @@ function animateChipFlight(team,idx){
   ? Math.min(window.innerHeight-size-8,br.bottom+Math.max(24,size*1.5))
   : Math.max(8,br.top-Math.max(24,size*1.5));
  const chip=document.createElement("div");
- chip.className="chip-flight "+(team===1?"blue":"red");
- chip.style.cssText=`position:fixed;left:${startX}px;top:${startY}px;width:${size}px;height:${size}px;border-radius:50%;background:${team===1?"#168ee8":"#df4050"};border:2px solid white;box-shadow:0 3px 9px #0009;z-index:9999;pointer-events:none;display:grid;place-items:center;color:white;font-weight:1000;`;
+ chip.className="chip-flight "+(["blue","green","red"][team-1]||"red");
+ chip.style.cssText=`position:fixed;left:${startX}px;top:${startY}px;width:${size}px;height:${size}px;border-radius:50%;background:${(["#168ee8","#20a66a","#df4050"][team-1]||"#df4050")};border:2px solid white;box-shadow:0 3px 9px #0009;z-index:9999;pointer-events:none;display:grid;place-items:center;color:white;font-weight:1000;`;
  document.body.appendChild(chip);
  const dx=(to.left+to.width/2)-(startX+size/2);
  const dy=(to.top+to.height/2)-(startY+size/2);
@@ -152,7 +171,7 @@ function animateChipFlight(team,idx){
  ],{duration:560,easing:"cubic-bezier(.18,.72,.24,1)",fill:"forwards"});
  animation.onfinish=()=>chip.remove();
 }
-function playCell(i){if(state.turn!==0||state.winner||state.selected===null)return;let idx=state.selected,card=state.hands[0][idx];if(!possibleCells(card,1).includes(i))return;if(!oneJack(card))animateChipFlight(1,i);state.board[i]=oneJack(card)?0:1;drawReplacement(0,idx);state.selected=null;applySequences(1);if(!state.winner){state.turn=1;state.message="Computer is thinking…"}render();if(!state.winner)setTimeout(computerMove,3000)}
+function playCell(i){let me=state.mySeat||0;if(state.turn!==me||state.winner||state.selected===null)return;let idx=state.selected,card=state.hands[me][idx],team=me+1;if(!possibleCells(card,team).includes(i))return;if(!oneJack(card))animateChipFlight(team,i);state.board[i]=oneJack(card)?0:team;drawReplacement(me,idx);state.selected=null;applySequences(team);if(!state.winner){state.turn=(me+1)%state.playerCount;state.message=state.isOnline?teamName(state.turn+1)+"'s turn":"Computer is thinking…"}render();if(state.isOnline){pushOnlineMove();}else if(!state.winner)setTimeout(computerMove,3000)}
 function evaluateBoard(team){
  // Evaluate every possible five-space line. This rewards building our own
  // lines while heavily penalizing open lines that the opponent is building.
@@ -235,6 +254,116 @@ function computerMove(){
 function showModal(title,text,buttons){$("modalTitle").textContent=title;$("modalText").textContent=text;let box=$("modalButtons");box.innerHTML="";buttons.forEach(([label,fn])=>{let b=document.createElement("button");b.className="ui-btn";b.textContent=label;b.addEventListener("click",()=>{$("modal").classList.remove("show");fn()});box.appendChild(b)});$("modal").classList.add("show")}
 $("newGame").addEventListener("click",()=>showModal("Start a new game?","Your current game will be replaced.",[["Cancel",()=>{}],["New game",startGame]]));
 $("help").addEventListener("click",()=>showModal("How to play","Select one of your cards. Matching playable board spaces will glow gold. Play a card by tapping a highlighted space. Two-eyed Jacks (clubs/diamonds) place a chip anywhere empty. One-eyed Jacks (spades/hearts) remove an unprotected opponent chip. Free corners count for both sides. Make two sequences of five to win.",[["Got it",()=>{}]]));
+
+// ---- Supabase online multiplayer ----
+const SB_URL="https://ghnuahsovbpyzrjvbylp.supabase.co";
+const SB_KEY="sb_publishable_1Z7ddDl3qiL-8LRLhtML8Q_EOyJs6E2";
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+let onlineRoom=null,onlineSeat=0,onlineHost=false,pollHandle=null,lastOnlineState="";
+const $on=id=>document.getElementById(id);
+function showOnline(){ $on("onlineModal").classList.add("show"); $on("onlineSetup").hidden=false; $on("onlineLobby").hidden=true; }
+function hideOnline(){ $on("onlineModal").classList.remove("show"); }
+async function ensureOnlineAuth(){
+ let {data:{session}}=await sb.auth.getSession();
+ if(!session){let {error}=await sb.auth.signInAnonymously();if(error)throw error;}
+}
+async function rpc(name,args){let {data,error}=await sb.rpc(name,args);if(error)throw error;return data;}
+function showOnlineError(e){$on("onlineInfo").textContent=e.message||String(e);}
+function lobbyShow(room,seat,host){
+ onlineRoom=room;onlineSeat=seat;onlineHost=host;
+ $on("onlineSetup").hidden=true;$on("onlineLobby").hidden=false;
+ $on("lobbyCode").textContent="ROOM CODE: "+room;
+ $on("onlineInfo").textContent="Share this code with the other player"+(Number($on("playerCount").value)===3?"s":"")+".";
+ refreshLobby();
+ if(pollHandle)clearInterval(pollHandle);
+ pollHandle=setInterval(refreshLobby,1600);
+}
+async function refreshLobby(){
+ if(!onlineRoom)return;
+ try{
+  const d=await rpc("seq_get_room",{p_code:onlineRoom});
+  if(d.status==="playing"||d.status==="finished"){
+   if(d.public_state && d.my_hand){
+    state={...d.public_state,hands:state&&state.hands?state.hands:[],playerCount:d.player_count,mySeat:d.my_seat,isOnline:true};
+    state.hands=Array.from({length:d.player_count},(_,i)=>i===d.my_seat?d.my_hand:[]);
+    state.playerNames=d.players.map(p=>p.name);state.selected=null;
+    render();
+    $on("onlineInfo").textContent="Game in progress. Room "+onlineRoom;
+    $on("onlineSetup").hidden=true;$on("onlineLobby").hidden=true;
+    hideOnline();
+   }
+   if(pollHandle){clearInterval(pollHandle);pollHandle=null;}
+   beginOnlinePolling();
+  }else{
+   $on("lobbyPlayers").textContent=d.players.map((p,i)=>["🔵","🟢","🔴"][i]+" "+p.name).join("   ")+"  ("+d.players.length+"/"+d.player_count+")";
+   $on("startOnline").hidden=!(d.host && d.players.length===d.player_count);
+  }
+ }catch(e){showOnlineError(e)}
+}
+async function createOnlineRoom(){
+ try{
+  await ensureOnlineAuth();
+  const name=$on("playerName").value.trim();if(!name)throw new Error("Enter your name first.");
+  const n=Number($on("playerCount").value);
+  const d=await rpc("seq_create_room",{p_name:name,p_player_count:n});
+  lobbyShow(d.room_code,d.seat,true);
+ }catch(e){showOnlineError(e)}
+}
+async function joinOnlineRoom(){
+ try{
+  await ensureOnlineAuth();
+  const name=$on("playerName").value.trim(),code=$on("roomCode").value.trim().toUpperCase();
+  if(!name)throw new Error("Enter your name first.");if(!code)throw new Error("Enter the room code.");
+  const d=await rpc("seq_join_room",{p_code:code,p_name:name});
+  lobbyShow(d.room_code,d.seat,false);
+ }catch(e){showOnlineError(e)}
+}
+async function startOnlineGame(){
+ try{
+  const d=await rpc("seq_get_room",{p_code:onlineRoom});
+  if(!d.host)throw new Error("Only the room creator can start the game.");
+  const count=d.player_count,deck=makeDeck(),hands=Array.from({length:count},()=>[]);
+  for(let p=0;p<count;p++)for(let i=0;i<7;i++)hands[p].push(deck.pop());
+  const pub={board:Array(100).fill(0),locked:Array(100).fill(0),deck,turn:0,sequences:Array(count).fill(0),winner:null,message:"Blue's turn."};
+  await rpc("seq_start_game",{p_code:onlineRoom,p_initial_state:pub,p_hands:hands});
+  await refreshLobby();
+ }catch(e){showOnlineError(e)}
+}
+async function pushOnlineMove(){
+ if(!onlineRoom||!state)return;
+ try{
+  await rpc("seq_submit_move",{p_code:onlineRoom,p_public_state:{
+   board:state.board,locked:state.locked,deck:state.deck,turn:state.turn,
+   sequences:state.sequences,winner:state.winner,message:state.message
+  },p_my_hand:state.hands[onlineSeat],p_status:state.winner?"finished":"playing"});
+ }catch(e){state.message="Could not sync move: "+e.message;render()}
+}
+async function pollOnlineGame(){
+ if(!onlineRoom||!state||!state.isOnline)return;
+ try{
+  const d=await rpc("seq_get_room",{p_code:onlineRoom});
+  if(!d.public_state)return;
+  const incoming=JSON.stringify(d.public_state);
+  if(incoming!==lastOnlineState){
+   lastOnlineState=incoming;
+   const hand=state.hands[onlineSeat];
+   state={...d.public_state,hands:Array.from({length:d.player_count},(_,i)=>i===onlineSeat?d.my_hand:[]),
+    playerCount:d.player_count,mySeat:onlineSeat,isOnline:true,playerNames:d.players.map(p=>p.name),selected:null};
+   render();
+  }
+ }catch(e){console.warn(e)}
+}
+function beginOnlinePolling(){
+ lastOnlineState=JSON.stringify({board:state.board,turn:state.turn});
+ if(pollHandle)clearInterval(pollHandle);
+ pollHandle=setInterval(pollOnlineGame,1100);
+}
+$on("online").addEventListener("click",showOnline);
+$on("closeOnline").addEventListener("click",hideOnline);
+$on("createRoom").addEventListener("click",createOnlineRoom);
+$on("joinRoom").addEventListener("click",joinOnlineRoom);
+$on("startOnline").addEventListener("click",startOnlineGame);
+
 startGame();
 </script>
 </body>
