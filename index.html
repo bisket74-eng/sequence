@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123d2d">
+<title>Sequence — Full Screen</title>
+<style>
+:root{--felt:#124b35;--felt2:#0b3828;--gold:#e7c66b;--blue:#168ee8;--red:#df4050;--paper:#fffdf5}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--felt2);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:white}
+button{font:inherit}
+#app{height:100dvh;width:100vw;display:flex;flex-direction:column;background:radial-gradient(ellipse at center,var(--felt),var(--felt2));padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom);gap:7px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px}
+.brand{font-weight:1000;letter-spacing:2px;font-size:clamp(17px,3vw,25px);color:var(--gold);text-shadow:0 2px 3px #0008}
+.status{font-size:clamp(11px,2vw,14px);font-weight:800;text-align:center}
+.actions{display:flex;gap:6px}
+.ui-btn{border:1px solid #ffffff55;background:#ffffff17;color:white;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer}
+.scorebar{display:flex;align-items:center;justify-content:center;gap:clamp(14px,5vw,48px);font-weight:900;font-size:clamp(12px,2vw,16px);min-height:24px}
+.score{display:flex;align-items:center;gap:7px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid #fff}
+.dot.blue{background:var(--blue)}.dot.red{background:var(--red)}
+#message{min-height:20px;text-align:center;font-size:clamp(11px,1.8vw,14px);font-weight:700;color:#ffe9a6}
+.board-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#board{height:min(100%,calc(100vw - 20px));width:min(100%,calc(100vw - 20px));max-width:calc(100vh - 190px);max-height:calc(100vh - 190px);aspect-ratio:1;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));grid-template-rows:repeat(10,minmax(0,1fr));gap:clamp(1px,.28vw,3px);padding:clamp(3px,.7vw,7px);background:#09271d;border:clamp(3px,.7vw,7px) solid var(--gold);border-radius:11px;box-shadow:0 9px 28px #0008}
+.cell{min-width:0;min-height:0;position:relative;border-radius:2px;background:var(--paper);color:#181818;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;cursor:pointer;user-select:none;transition:background .12s,box-shadow .12s}
+.cell .rank{font-weight:1000;font-size:clamp(12px,2.45vw,25px);line-height:1}
+.cell .suit{font-size:clamp(15px,3.15vw,31px);line-height:1.05;font-weight:800}
+.cell.redcard{color:#c51f2e}
+.cell.free{background:#e9d99c}
+.cell.free .rank{font-size:clamp(15px,2.7vw,27px)}
+.cell.playable{background:#fff0a6;box-shadow:inset 0 0 0 clamp(2px,.45vw,5px) #ffd12e,0 0 8px #ffe06c}
+.cell.playable:after{content:"";position:absolute;inset:7%;border:2px solid #d19a00;border-radius:4px;animation:pulse 1.2s infinite}
+.cell .chip{position:absolute;width:75%;height:75%;border-radius:50%;z-index:2;border:2px solid #fff;box-shadow:0 2px 4px #0009;display:grid;place-items:center;color:#fff;font-weight:1000;font-size:clamp(9px,1.7vw,19px)}
+.chip.blue{background:var(--blue)}.chip.red{background:var(--red)}
+.chip.locked{border:3px solid var(--gold);box-shadow:0 0 0 2px #704f00,0 2px 5px #0009}
+.hand-area{flex:none;min-height:104px;max-height:clamp(104px,18vh,150px);display:flex;flex-direction:column;justify-content:center;gap:5px;padding:2px 0 5px}
+.hand-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:900}
+#hand{display:flex;justify-content:center;align-items:center;gap:clamp(3px,1vw,9px);min-height:0;flex:1}
+.hand-card{height:clamp(72px,12vh,112px);width:clamp(44px,8vw,78px);max-width:calc((100vw - 48px)/7);background:var(--paper);border:2px solid #d7d0bd;border-radius:8px;color:#171717;box-shadow:0 3px 8px #0007;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:pointer;padding:3px;transition:transform .12s,border-color .12s}
+.hand-card.selected{transform:translateY(-8px);border:3px solid var(--gold);box-shadow:0 0 0 2px #fff5,0 5px 12px #0008}
+.hand-card .r{font-size:clamp(17px,3vw,28px);font-weight:1000;line-height:1}
+.hand-card .s{font-size:clamp(19px,3.3vw,31px);line-height:1.1}
+.hand-card .tag{font-size:clamp(8px,1.2vw,11px);font-weight:900;color:#27653e}
+.redtext{color:#c51f2e}
+.overlay{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+.overlay.show{display:flex}
+.dialog{background:#123d2d;border:2px solid var(--gold);border-radius:16px;padding:22px;max-width:380px;width:100%;text-align:center;box-shadow:0 12px 40px #0009}
+.dialog h2{margin:0 0 8px;color:var(--gold)}
+.dialog p{color:#e6eee9;font-size:14px;line-height:1.5}
+.dialog button{margin:5px}
+@keyframes pulse{50%{opacity:.35}}
+@media(min-aspect-ratio:1/1) and (min-width:700px){
+ #app{padding-left:18px;padding-right:18px}
+ .board-wrap{min-height:0}
+ #board{height:min(100%,calc(100vh - 170px));width:auto;max-width:min(calc(100vw - 36px),calc(100vh - 170px));max-height:calc(100vh - 170px)}
+ .hand-area{max-height:125px;min-height:100px}
+}
+@media(max-height:600px){.top{min-height:30px}.scorebar{min-height:18px}#message{min-height:14px}.hand-area{min-height:82px;max-height:92px}.hand-card{height:68px}#board{max-height:calc(100vh - 140px)}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header class="top">
+  <div class="brand">SEQUENCE</div>
+  <div class="status" id="turnLabel">YOUR TURN</div>
+  <div class="actions"><button class="ui-btn" id="newGame">New game</button><button class="ui-btn" id="help">?</button></div>
+ </header>
+ <div class="scorebar">
+  <div class="score"><i class="dot blue"></i> YOU <span id="blueScore">0</span></div>
+  <div style="color:#ffffff77">FIRST TO 2</div>
+  <div class="score">CPU <span id="redScore">0</span> <i class="dot red"></i></div>
+ </div>
+ <div id="message">Choose a card from your hand.</div>
+ <main class="board-wrap"><div id="board" aria-label="Sequence game board"></div></main>
+ <section class="hand-area">
+  <div class="hand-head"><span>YOUR HAND</span><span id="deckCount"></span></div>
+  <div id="hand"></div>
+ </section>
+</div>
+<div class="overlay" id="modal"><div class="dialog"><h2 id="modalTitle">New game</h2><p id="modalText"></p><div id="modalButtons"></div></div></div>
+<script>
+"use strict";
+const GRID=[
+"FREE","2S","3S","4S","5S","6S","7S","8S","9S","FREE",
+"6C","5C","4C","3C","2C","AH","KH","QH","10H","10S",
+"7C","AS","2D","3D","4D","5D","6D","7D","9H","QS",
+"8C","KS","6C","5C","4C","3C","2C","8D","8H","KS",
+"9C","QS","7C","6H","5H","4H","AH","9D","7H","AS",
+"10C","10S","8C","7H","2H","3H","KH","10D","6H","2D",
+"QC","9S","9C","8H","9H","10H","QH","QD","5H","3D",
+"KC","8S","10C","QC","KC","AC","AD","KD","4H","4D",
+"AC","7S","6S","5S","4S","3S","2S","2H","3H","5D",
+"FREE","AD","KD","QD","10D","9D","8D","7D","6D","FREE"
+];
+const SUIT={S:"♠",C:"♣",H:"♥",D:"♦"};
+const CORNERS=[0,9,90,99];
+const $=id=>document.getElementById(id);
+let state;
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function makeDeck(){let d=[];for(let n=0;n<2;n++)for(let s of Object.keys(SUIT))for(let r of ["A","2","3","4","5","6","7","8","9","10","J","Q","K"])d.push(r+s);return shuffle(d)}
+function parse(code){if(code==="FREE")return {rank:"★",suit:"",red:false,free:true};let s=code.slice(-1);return {rank:code.slice(0,-1),suit:SUIT[s],red:s==="H"||s==="D",free:false}}
+function startGame(){let deck=makeDeck(),hands=[[],[]];for(let p=0;p<2;p++)for(let i=0;i<7;i++)hands[p].push(deck.pop());state={board:Array(100).fill(0),locked:Array(100).fill(0),deck,hands,turn:0,selected:null,sequences:[0,0],winner:null,message:"Choose a card from your hand."};render()}
+function oneJack(c){return c==="JS"||c==="JH"}function twoJack(c){return c==="JC"||c==="JD"}
+function teamName(t){return t===1?"BLUE":"RED"}
+function possibleCells(card,team){
+ if(!card)return [];
+ if(twoJack(card))return GRID.map((g,i)=>!state.board[i]&&g!=="FREE"?i:-1).filter(i=>i>=0);
+ if(oneJack(card))return state.board.map((v,i)=>v&&v!==team&&!state.locked[i]&&GRID[i]!=="FREE"?i:-1).filter(i=>i>=0);
+ return GRID.map((g,i)=>g===card&&!state.board[i]&&g!=="FREE"?i:-1).filter(i=>i>=0);
+}
+function linesFor(team){
+ const dirs=[[0,1],[1,0],[1,1],[1,-1]],out=[];
+ const owner=i=>CORNERS.includes(i)?team:state.board[i];
+ for(let r=0;r<10;r++)for(let c=0;c<10;c++)for(let [dr,dc] of dirs){let a=[];for(let k=0;k<5;k++){let rr=r+dr*k,cc=c+dc*k;if(rr<0||rr>9||cc<0||cc>9){a=[];break}a.push(rr*10+cc)}if(a.length===5&&a.every(i=>owner(i)===team)&&a.some(i=>!state.locked[i]&&!CORNERS.includes(i)))out.push(a)}
+ return out;
+}
+function applySequences(team){let fresh=linesFor(team),added=0;for(let line of fresh){if(line.every(i=>state.locked[i]===team||CORNERS.includes(i)))continue;for(let i of line)if(!CORNERS.includes(i))state.locked[i]=team;added++}if(added){state.sequences[team-1]+=added;state.message=teamName(team)+" made a sequence!";if(state.sequences[team-1]>=2){state.winner=team;state.message=teamName(team)+" wins!"}}}
+function drawReplacement(player,idx){if(state.deck.length)state.hands[player][idx]=state.deck.pop();else state.hands[player].splice(idx,1)}
+function render(){
+ const team=state.turn===0?1:2,hand=state.hands[0],selected=state.selected===null?null:hand[state.selected],highlights=state.turn===0&&!state.winner?possibleCells(selected,1):[];
+ $("turnLabel").textContent=state.winner?(state.winner===1?"YOU WIN!":"COMPUTER WINS"):(state.turn===0?"YOUR TURN":"COMPUTER THINKING");
+ $("blueScore").textContent=state.sequences[0];$("redScore").textContent=state.sequences[1];$("message").textContent=state.message;
+ $("deckCount").textContent=state.deck.length+" cards left";
+ const board=$("board");board.innerHTML="";
+ GRID.forEach((code,i)=>{let card=parse(code),cell=document.createElement("div");cell.className="cell"+(card.red?" redcard":"")+(card.free?" free":"")+(highlights.includes(i)?" playable":"");cell.setAttribute("role","button");cell.setAttribute("aria-label",card.free?"Free corner":card.rank+" "+card.suit);cell.innerHTML=card.free?'<span class="rank">★</span>':'<span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span>';if(state.board[i]){let chip=document.createElement("div");chip.className="chip "+(state.board[i]===1?"blue":"red")+(state.locked[i]?" locked":"");chip.textContent=state.locked[i]?"★":"";cell.appendChild(chip)}cell.addEventListener("click",()=>playCell(i));board.appendChild(cell)});
+ const h=$("hand");h.innerHTML="";hand.forEach((code,i)=>{let c=parse(code),b=document.createElement("button");b.className="hand-card"+(state.selected===i?" selected":"");b.innerHTML='<span class="r '+(c.red?"redtext":"")+'">'+c.rank+'</span><span class="s '+(c.red?"redtext":"")+'">'+c.suit+'</span>'+(oneJack(code)?'<span class="tag">REMOVE</span>':twoJack(code)?'<span class="tag">WILD</span>':'');b.addEventListener("click",()=>selectCard(i));h.appendChild(b)});
+}
+function selectCard(i){if(state.turn!==0||state.winner)return;state.selected=state.selected===i?null:i;let n=state.selected===null?0:possibleCells(state.hands[0][i],1).length;state.message=state.selected===null?"Choose a card from your hand.":(n?n+" playable space"+(n===1?"":"s")+" highlighted.":"No legal spaces for that card.");render()}
+function animateChipFlight(team,idx){
+ const target=document.querySelectorAll("#board .cell")[idx];
+ const board=document.getElementById("board");
+ if(!target||!board)return;
+ const to=target.getBoundingClientRect(), br=board.getBoundingClientRect();
+ const size=Math.max(20,Math.min(38,to.width*.72));
+ const startX=to.left+to.width/2-size/2;
+ // Human chips travel upward from the hand-side edge; CPU chips travel
+ // downward from the far/top edge so both moves have a clear direction.
+ const startY=team===1
+  ? Math.min(window.innerHeight-size-8,br.bottom+Math.max(24,size*1.5))
+  : Math.max(8,br.top-Math.max(24,size*1.5));
+ const chip=document.createElement("div");
+ chip.className="chip-flight "+(team===1?"blue":"red");
+ chip.style.cssText=`position:fixed;left:${startX}px;top:${startY}px;width:${size}px;height:${size}px;border-radius:50%;background:${team===1?"#168ee8":"#df4050"};border:2px solid white;box-shadow:0 3px 9px #0009;z-index:9999;pointer-events:none;display:grid;place-items:center;color:white;font-weight:1000;`;
+ document.body.appendChild(chip);
+ const dx=(to.left+to.width/2)-(startX+size/2);
+ const dy=(to.top+to.height/2)-(startY+size/2);
+ const animation=chip.animate([
+  {transform:"translate(0,0) scale(.72)",opacity:.25},
+  {transform:`translate(${dx*.72}px,${dy*.72}px) scale(1.08)`,opacity:1,offset:.78},
+  {transform:`translate(${dx}px,${dy}px) scale(1)`,opacity:1}
+ ],{duration:560,easing:"cubic-bezier(.18,.72,.24,1)",fill:"forwards"});
+ animation.onfinish=()=>chip.remove();
+}
+function playCell(i){if(state.turn!==0||state.winner||state.selected===null)return;let idx=state.selected,card=state.hands[0][idx];if(!possibleCells(card,1).includes(i))return;if(!oneJack(card))animateChipFlight(1,i);state.board[i]=oneJack(card)?0:1;drawReplacement(0,idx);state.selected=null;applySequences(1);if(!state.winner){state.turn=1;state.message="Computer is thinking…"}render();if(!state.winner)setTimeout(computerMove,3000)}
+function evaluateBoard(team){
+ // Evaluate every possible five-space line. This rewards building our own
+ // lines while heavily penalizing open lines that the opponent is building.
+ const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+ const other=3-team;
+ let score=0;
+ for(let r=0;r<10;r++)for(let c=0;c<10;c++)for(let [dr,dc] of dirs){
+  let cells=[];
+  for(let k=0;k<5;k++){
+   let rr=r+dr*k,cc=c+dc*k;
+   if(rr<0||rr>9||cc<0||cc>9){cells=[];break}
+   cells.push(rr*10+cc);
+  }
+  if(cells.length!==5)continue;
+  let own=0,enemy=0,open=0,unlocked=0;
+  for(let i of cells){
+   if(CORNERS.includes(i)){own++;enemy++;continue}
+   if(state.board[i]===team)own++;
+   else if(state.board[i]===other)enemy++;
+   else open++;
+   if(state.locked[i]!==team)unlocked++;
+  }
+  // A completed, newly usable five is a major tactical opportunity.
+  if(own===5&&unlocked>0){score+=12000;continue}
+  // Lines containing both colors cannot be completed by either side.
+  if(own&&enemy)continue;
+  const weights=[0,1,5,24,150,0];
+  if(own)score+=weights[own];
+  if(enemy)score-=weights[enemy]*1.12;
+ }
+ return score;
+}
+function computerMove(){
+ if(state.turn!==1||state.winner)return;
+ const hand=state.hands[1],moves=[];
+ hand.forEach((card,idx)=>possibleCells(card,2).forEach(cell=>moves.push({idx,cell,card})));
+ if(!moves.length){
+  state.message="Computer has no playable card.";
+  state.turn=0;state.selected=null;render();return;
+ }
+ // Score the resulting board, not just nearby chips. This lets the CPU
+ // recognize threats, defend against four-in-a-row, and use Jacks tactically.
+ const before=evaluateBoard(2);
+ let ranked=[];
+ for(const m of moves){
+  const old=state.board[m.cell],oldLock=state.locked[m.cell];
+  state.board[m.cell]=oneJack(m.card)?0:2;
+  const after=evaluateBoard(2);
+  let score=after-before;
+  if(!oneJack(m.card)){
+   // Prefer moves that immediately create a sequence.
+   const completed=linesFor(2).length;
+   score+=completed*18000;
+  }else{
+   // Removing an opponent chip is especially valuable when it disrupts
+   // a nearly complete line; evaluateBoard already measures most of this.
+   score+=12;
+  }
+  // Save powerful Jacks when an ordinary card can make a similarly good move.
+  if(twoJack(m.card))score-=5;
+  if(oneJack(m.card))score-=2;
+  // Small random variation prevents the CPU from repeating the same
+  // tie-breaking pattern and makes its choices less mechanical.
+  score+=Math.random()*7;
+  ranked.push({...m,score});
+  state.board[m.cell]=old;state.locked[m.cell]=oldLock;
+ }
+ ranked.sort((a,b)=>b.score-a.score);
+ // Choose among near-best moves occasionally, so the CPU is strategic
+ // without making every game play out in exactly the same way.
+ const best=ranked[0].score;
+ const shortlist=ranked.filter(m=>m.score>=best-5).slice(0,Math.min(3,ranked.length));
+ const choice=shortlist[Math.floor(Math.random()*shortlist.length)];
+ if(!oneJack(choice.card))animateChipFlight(2,choice.cell);state.board[choice.cell]=oneJack(choice.card)?0:2;
+ drawReplacement(1,choice.idx);
+ applySequences(2);
+ if(!state.winner){state.turn=0;state.message="Your turn. Select a card to see your moves."}
+ render();
+}
+function showModal(title,text,buttons){$("modalTitle").textContent=title;$("modalText").textContent=text;let box=$("modalButtons");box.innerHTML="";buttons.forEach(([label,fn])=>{let b=document.createElement("button");b.className="ui-btn";b.textContent=label;b.addEventListener("click",()=>{$("modal").classList.remove("show");fn()});box.appendChild(b)});$("modal").classList.add("show")}
+$("newGame").addEventListener("click",()=>showModal("Start a new game?","Your current game will be replaced.",[["Cancel",()=>{}],["New game",startGame]]));
+$("help").addEventListener("click",()=>showModal("How to play","Select one of your cards. Matching playable board spaces will glow gold. Play a card by tapping a highlighted space. Two-eyed Jacks (clubs/diamonds) place a chip anywhere empty. One-eyed Jacks (spades/hearts) remove an unprotected opponent chip. Free corners count for both sides. Make two sequences of five to win.",[["Got it",()=>{}]]));
+startGame();
+</script>
+</body>
+</html>
