@@ -45,11 +45,16 @@ button{font:inherit}
 .hand-area{flex:none;min-height:104px;max-height:clamp(104px,18vh,150px);display:flex;flex-direction:column;justify-content:center;gap:5px;padding:2px 0 5px}
 .hand-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:900}
 #hand{display:flex;justify-content:center;align-items:center;gap:clamp(3px,1vw,9px);min-height:0;flex:1}
-.hand-card{height:clamp(72px,12vh,112px);width:clamp(44px,8vw,78px);max-width:calc((100vw - 48px)/7);background:var(--paper);border:2px solid #d7d0bd;border-radius:8px;color:#171717;box-shadow:0 3px 8px #0007;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:pointer;padding:3px;transition:transform .12s,border-color .12s}
+.hand-card{height:clamp(78px,12vh,116px);width:clamp(48px,8vw,82px);max-width:calc((100vw - 48px)/7);background:linear-gradient(145deg,#fffef9 0%,#fffdf5 72%,#f2eee2 100%);border:1px solid #c9c2b2;border-radius:7px;color:#171717;box-shadow:0 3px 8px #0007,inset 0 0 0 2px #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:pointer;padding:4px;transition:transform .12s,border-color .12s;overflow:hidden}
+.hand-card:before{content:"";position:absolute;inset:3px;border:1px solid #e5dfd1;border-radius:4px;pointer-events:none}
 .hand-card.selected{transform:translateY(-8px);border:3px solid var(--gold);box-shadow:0 0 0 2px #fff5,0 5px 12px #0008}
-.hand-card .r{font-size:clamp(21px,3.5vw,32px);font-weight:1000;line-height:1}
-.hand-card .s{font-size:clamp(23px,3.8vw,35px);line-height:1.1}
-.hand-card .tag{font-size:clamp(9px,1.35vw,12px);font-weight:900;color:#27653e}
+.hand-card .corner{position:absolute;display:flex;flex-direction:column;align-items:center;font-weight:900;line-height:.9;z-index:1}
+.hand-card .corner.top{top:7px;left:7px}
+.hand-card .corner.bottom{bottom:7px;right:7px;transform:rotate(180deg)}
+.hand-card .corner .r{font-size:clamp(12px,2vw,17px);font-weight:1000;line-height:1}
+.hand-card .corner .s{font-size:clamp(11px,1.8vw,15px);line-height:1}
+.hand-card .pip{font-size:clamp(25px,4.2vw,39px);line-height:1;transform:translateY(2px)}
+.hand-card .tag{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:clamp(7px,1vw,10px);font-weight:1000;letter-spacing:.25px;color:#27653e;background:#f4f0e4;border:1px solid #d8d0bf;border-radius:3px;padding:1px 3px;white-space:nowrap;z-index:2}
 .redtext{color:#c51f2e}
 .overlay{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
 .overlay.show{display:flex}
@@ -254,7 +259,7 @@ function render(){
  else{discard.className="discard-card empty";discard.textContent="—";by.textContent="No card played yet";}
  const board=$("board");board.innerHTML="";
  GRID.forEach((code,i)=>{let card=parse(code),cell=document.createElement("div");cell.className="cell"+(card.red?" redcard":"")+(card.free?" free":"")+(highlights.includes(i)?" playable":"");cell.setAttribute("role","button");cell.setAttribute("aria-label",card.free?"Free corner":card.rank+" "+card.suit);cell.innerHTML=card.free?'<span class="rank">★</span>':'<span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span>';if(state.board[i]){let chip=document.createElement("div");chip.className="chip "+(["blue","green","red"][state.board[i]-1]||"red")+(state.locked[i]?" locked":"");chip.textContent=state.locked[i]?"★":"";cell.appendChild(chip)}cell.addEventListener("click",()=>playCell(i));board.appendChild(cell)});
- const h=$("hand");h.innerHTML="";hand.forEach((code,i)=>{let c=parse(code),b=document.createElement("button");b.className="hand-card"+(state.selected===i?" selected":"");b.innerHTML='<span class="r '+(c.red?"redtext":"")+'">'+c.rank+'</span><span class="s '+(c.red?"redtext":"")+'">'+c.suit+'</span>'+(oneJack(code)?'<span class="tag">REMOVE</span>':twoJack(code)?'<span class="tag">WILD</span>':'');b.addEventListener("click",()=>selectCard(i));h.appendChild(b)});
+ const h=$("hand");h.innerHTML="";hand.forEach((code,i)=>{let c=parse(code),b=document.createElement("button");b.className="hand-card"+(state.selected===i?" selected":"");let color=c.red?"redtext":"";b.innerHTML='<span class="corner top '+color+'"><span class="r">'+c.rank+'</span><span class="s">'+c.suit+'</span></span><span class="pip '+color+'">'+c.suit+'</span><span class="corner bottom '+color+'"><span class="r">'+c.rank+'</span><span class="s">'+c.suit+'</span></span>'+(oneJack(code)?'<span class="tag">REMOVE</span>':twoJack(code)?'<span class="tag">WILD</span>':'');b.setAttribute("aria-label",c.rank+" "+c.suit+(oneJack(code)?", remove Jack":twoJack(code)?", wild Jack":""));b.addEventListener("click",()=>selectCard(i));h.appendChild(b)});
 }
 function selectCard(i){
  if(state.turn!==(state.mySeat||0)||state.winner)return;
