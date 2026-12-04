@@ -265,11 +265,11 @@ function applySequences(team){
   for(const i of line)if(!CORNERS.includes(i))state.locked[i]=team;
   added++;
  }
- if(added){state.sequences[team-1]+=added;state.message=teamName(team)+" made a sequence!";if(state.sequences[team-1]>=(state.playerCount===3?1:2)){state.winner=team;state.message=teamName(team)+" wins!"}}}
+ if(added){state.sequences[team-1]+=added;state.message=teamName(team)+" made a sequence!";if(state.sequences[team-1]>=(state.playerCount===3?1:2)){state.winner=team;const winnerName=state.isOnline?(state.playerNames?.[team-1]||teamName(team)):(team===1?"You":"Computer");state.winnerName=winnerName;state.message=winnerName+" has played a superior game."}}}
 function drawReplacement(player,idx){const hand=state.hands[player];if(state.deck.length){hand.splice(idx,1);hand.push(state.deck.pop());if(player===(state.mySeat||0))state.animateNewCard=true}else hand.splice(idx,1)}
 function render(){
  const me=state.mySeat||0,team=state.turn+1,hand=state.hands[me]||[],selected=state.selected===null?null:hand[state.selected],highlights=state.turn===me&&!state.winner?possibleCells(selected,me+1):[];
- $("turnLabel").textContent=state.winner?(state.winner===me+1?"YOU WIN!":teamName(state.winner)+" WINS"):(state.turn===me?"YOUR TURN":(state.isOnline?teamName(state.turn+1)+"'S TURN":"COMPUTER THINKING"));
+ $("turnLabel").textContent=state.winner?(state.winnerName||((state.isOnline?state.playerNames?.[state.winner-1]:null)||(state.winner===1?"You":"Computer")))+" has played a superior game.":(state.turn===me?"YOUR TURN":(state.isOnline?teamName(state.turn+1)+"'S TURN":"COMPUTER THINKING"));
  $("blueScore").textContent=state.sequences[0];$("redScore").textContent=state.sequences[1];$("message").textContent=state.message;
  if(state.isOnline){let labels=state.playerNames||[];$("blueScore").parentElement.innerHTML='<i class="dot blue"></i> '+(labels[0]||"BLUE")+' <span id="blueScore">'+state.sequences[0]+'</span>';$("redScore").parentElement.innerHTML='<i class="dot green"></i> '+(labels[1]||"GREEN")+' <span id="redScore">'+state.sequences[1]+'</span>';let mid=document.querySelector(".scorebar>div:nth-child(2)");mid.textContent=(state.playerCount===3?(labels[2]||"RED")+" "+state.sequences[2]:"FIRST TO 2")+" · FIRST TO "+(state.playerCount===3?1:2); }
  $("deckCount").textContent=state.deck.length+" cards left";
