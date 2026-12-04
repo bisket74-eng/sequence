@@ -176,6 +176,17 @@ button{font:inherit}
 }
 .hand-card.draw-in{animation:handCardFlyIn .58s cubic-bezier(.18,.78,.24,1.12) both;z-index:3}
 @media(prefers-reduced-motion:reduce){.hand-card.draw-in{animation:none}}
+
+.board-wrap{position:relative}
+.win-overlay{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:clamp(8px,3vw,24px);background:#031a12a8;touch-action:pan-y;overflow:hidden}
+.win-overlay.show{display:flex}
+.win-announcement{width:min(100%,560px);padding:clamp(18px,4vw,34px);border:3px solid var(--gold);border-radius:22px;background:linear-gradient(145deg,#176747f5,#082e22f5);box-shadow:0 16px 48px #000b;text-align:center;animation:winnerFlyIn .72s cubic-bezier(.16,.82,.25,1.12) both}
+.win-crown{font-size:clamp(30px,7vw,58px);line-height:1;color:var(--gold);text-shadow:0 3px 9px #0008}
+.win-announcement h1{margin:8px 0 12px;color:#ffe08a;font-size:clamp(27px,6.3vw,58px);font-weight:1000;line-height:1.08;text-shadow:0 3px 8px #0009;overflow-wrap:anywhere}
+.win-announcement p{margin:0 0 14px;font-size:clamp(15px,2.8vw,21px);line-height:1.35}
+.win-announcement small{display:block;margin-top:10px;color:#d8eadf;font-size:12px}
+@keyframes winnerFlyIn{from{transform:translateY(-115vh) scale(.72) rotate(-4deg);opacity:0}65%{transform:translateY(12px) scale(1.035) rotate(1deg);opacity:1}to{transform:translateY(0) scale(1) rotate(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.win-announcement{animation:none}}
 </style>
 </head>
 <body>
@@ -192,7 +203,7 @@ button{font:inherit}
  </div>
  <div id="message">Choose a card from your hand.</div>
  <div id="discardArea" aria-live="polite"><span class="discard-label">LAST PLAYED</span><div id="discardCard" class="discard-card empty">—</div><span id="discardBy">No card played yet</span></div>
- <main class="board-wrap"><div id="board" aria-label="Sequence game board"></div></main>
+ <main class="board-wrap"><div id="board" aria-label="Sequence game board"></div><div id="winOverlay" class="win-overlay" aria-live="assertive" aria-hidden="true"><div class="win-announcement"><div class="win-crown">★</div><h1 id="winTitle"></h1><p>To play again, press <strong>New game</strong>.</p><button type="button" id="dismissWin" class="ui-btn">View board</button><small>Swipe the message away to see the board</small></div></div></main>
  <section class="hand-area">
   <div class="hand-head"><span>YOUR HAND</span><span id="deckCount"></span></div>
   <div id="hand"></div>
@@ -229,6 +240,7 @@ const SUIT={S:"♠",C:"♣",H:"♥",D:"♦"};
 const CORNERS=[0,9,90,99];
 const $=id=>document.getElementById(id);
 let state;
+let activeWinnerKey=null,dismissedWinnerKey=null;
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function makeDeck(){let d=[];for(let n=0;n<2;n++)for(let s of Object.keys(SUIT))for(let r of ["A","2","3","4","5","6","7","8","9","10","J","Q","K"])d.push(r+s);return shuffle(d)}
 function parse(code){if(code==="FREE")return {rank:"★",suit:"",red:false,free:true};let s=code.slice(-1);return {rank:code.slice(0,-1),suit:SUIT[s],red:s==="H"||s==="D",free:false}}
@@ -269,7 +281,13 @@ function applySequences(team){
 function drawReplacement(player,idx){const hand=state.hands[player];if(state.deck.length){hand.splice(idx,1);hand.push(state.deck.pop());if(player===(state.mySeat||0))state.animateNewCard=true}else hand.splice(idx,1)}
 function render(){
  const me=state.mySeat||0,team=state.turn+1,hand=state.hands[me]||[],selected=state.selected===null?null:hand[state.selected],highlights=state.turn===me&&!state.winner?possibleCells(selected,me+1):[];
- $("turnLabel").textContent=state.winner?(state.winnerName||((state.isOnline?state.playerNames?.[state.winner-1]:null)||(state.winner===1?"You":"Computer")))+" has played a superior game.":(state.turn===me?"YOUR TURN":(state.isOnline?teamName(state.turn+1)+"'S TURN":"COMPUTER THINKING"));
+ $("turnLabel").textContent=state.winner?"":(state.turn===me?"YOUR TURN":(state.isOnline?teamName(state.turn+1)+"'S TURN":"COMPUTER THINKING"));
+ const winName=state.winner?(state.winnerName||(state.isOnline?state.playerNames?.[state.winner-1]:null)||(state.winner===1?"You":"Computer")):"";
+ const winKey=state.winner?String(state.winner)+":"+winName+":"+state.sequences.join("-"):"";
+ if(winKey&&winKey!==activeWinnerKey){activeWinnerKey=winKey;dismissedWinnerKey=null}
+ if(!state.winner){activeWinnerKey=null;dismissedWinnerKey=null}
+ const winBox=$("winOverlay");
+ if(winBox){$("winTitle").textContent=(winName==="You"?"You have":winName+" has")+" played a superior game.";const show=!!state.winner&&dismissedWinnerKey!==winKey;winBox.classList.toggle("show",show);winBox.setAttribute("aria-hidden",show?"false":"true")}
  $("blueScore").textContent=state.sequences[0];$("redScore").textContent=state.sequences[1];$("message").textContent=state.message;
  if(state.isOnline){let labels=state.playerNames||[];$("blueScore").parentElement.innerHTML='<i class="dot blue"></i> '+(labels[0]||"BLUE")+' <span id="blueScore">'+state.sequences[0]+'</span>';$("redScore").parentElement.innerHTML='<i class="dot green"></i> '+(labels[1]||"GREEN")+' <span id="redScore">'+state.sequences[1]+'</span>';let mid=document.querySelector(".scorebar>div:nth-child(2)");mid.textContent=(state.playerCount===3?(labels[2]||"RED")+" "+state.sequences[2]:"FIRST TO 2")+" · FIRST TO "+(state.playerCount===3?1:2); }
  $("deckCount").textContent=state.deck.length+" cards left";
@@ -470,6 +488,12 @@ function computerMove(){
 }
 function showModal(title,text,buttons){$("modalTitle").textContent=title;$("modalText").textContent=text;let box=$("modalButtons");box.innerHTML="";buttons.forEach(([label,fn])=>{let b=document.createElement("button");b.className="ui-btn";b.textContent=label;b.addEventListener("click",()=>{$("modal").classList.remove("show");fn()});box.appendChild(b)});$("modal").classList.add("show")}
 $("newGame").addEventListener("click",()=>showModal("Start a new game?","Your current game will be replaced.",[["Cancel",()=>{}],["New game",startGame]]));
+function dismissWinOverlay(){if(!state?.winner)return;dismissedWinnerKey=activeWinnerKey;const el=$("winOverlay");el.classList.remove("show");el.setAttribute("aria-hidden","true")}
+$("dismissWin").addEventListener("click",dismissWinOverlay);
+let winTouchStart=null;
+$("winOverlay").addEventListener("touchstart",e=>{const t=e.changedTouches[0];winTouchStart={x:t.clientX,y:t.clientY}},{passive:true});
+$("winOverlay").addEventListener("touchend",e=>{if(!winTouchStart)return;const t=e.changedTouches[0],dx=t.clientX-winTouchStart.x,dy=t.clientY-winTouchStart.y;winTouchStart=null;if(Math.abs(dx)>45||Math.abs(dy)>45)dismissWinOverlay()},{passive:true});
+
 $("help").addEventListener("click",()=>showModal("How to play","Select one of your cards. Matching playable board spaces will glow gold. Play a card by tapping a highlighted space. Two-eyed Jacks (clubs/diamonds) place a chip anywhere empty. One-eyed Jacks (spades/hearts) remove an unprotected opponent chip. Free corners count for both sides. Make two sequences of five to win.",[["Got it",()=>{}]]));
 
 // ---- Supabase online multiplayer ----
